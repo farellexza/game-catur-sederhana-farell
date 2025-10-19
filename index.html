@@ -1,0 +1,545 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>game catur sederhana  farell</title>
+    <style>
+        body {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 20px;
+            font-family: 'Georgia', serif;
+            background: linear-gradient(135deg, #8B4513, #D2691E);
+            min-height: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .game-container {
+            background: #F5DEB3;
+            border-radius: 15px;
+            padding: 30px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+            max-width: 600px;
+            width: 100%;
+        }
+
+        .game-title {
+            text-align: center;
+            color: #8B4513;
+            font-size: 2.5rem;
+            margin-bottom: 20px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.1);
+        }
+
+        .game-info {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            padding: 15px;
+            background: #DEB887;
+            border-radius: 10px;
+        }
+
+        .current-player {
+            font-size: 1.2rem;
+            font-weight: bold;
+            color: #8B4513;
+        }
+
+        .controls {
+            display: flex;
+            gap: 10px;
+        }
+
+        .btn {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 8px;
+            font-size: 1rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+        }
+
+        .btn-restart {
+            background: #CD853F;
+            color: white;
+        }
+
+        .btn-restart:hover {
+            background: #A0522D;
+            transform: translateY(-2px);
+        }
+
+        .btn-switch {
+            background: #8B4513;
+            color: white;
+        }
+
+        .btn-switch:hover {
+            background: #654321;
+            transform: translateY(-2px);
+        }
+
+        .chessboard {
+            display: grid;
+            grid-template-columns: repeat(8, 1fr);
+            gap: 0;
+            border: 4px solid #8B4513;
+            border-radius: 8px;
+            overflow: hidden;
+            margin: 20px auto;
+            width: 480px;
+            height: 480px;
+            box-shadow: 0 8px 20px rgba(0,0,0,0.3);
+        }
+
+        .square {
+            width: 60px;
+            height: 60px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 2.5rem;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            position: relative;
+        }
+
+        .square.light {
+            background: #F0D9B5;
+        }
+
+        .square.dark {
+            background: #B58863;
+        }
+
+        .square.selected {
+            background: #FFD700 !important;
+            box-shadow: inset 0 0 10px rgba(255,215,0,0.8);
+        }
+
+        .square.possible-move {
+            background: #90EE90 !important;
+        }
+
+        .square.possible-move::after {
+            content: '';
+            position: absolute;
+            width: 20px;
+            height: 20px;
+            background: rgba(0,128,0,0.6);
+            border-radius: 50%;
+        }
+
+        .square:hover {
+            transform: scale(1.05);
+        }
+
+        .piece {
+            user-select: none;
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.5);
+        }
+
+        .game-message {
+            text-align: center;
+            font-size: 1.5rem;
+            font-weight: bold;
+            color: #8B4513;
+            margin-top: 20px;
+            padding: 15px;
+            background: #FFE4B5;
+            border-radius: 10px;
+            border: 2px solid #DEB887;
+            display: none;
+        }
+
+        .game-message.show {
+            display: block;
+            animation: fadeIn 0.5s ease;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(-10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        @media (max-width: 600px) {
+            .chessboard {
+                width: 320px;
+                height: 320px;
+            }
+            
+            .square {
+                width: 40px;
+                height: 40px;
+                font-size: 1.8rem;
+            }
+            
+            .game-title {
+                font-size: 2rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="game-container">
+        <h1 class="game-title">♔ Catur Klasik ♛</h1>
+        
+        <div class="game-info">
+            <div class="current-player" id="currentPlayer">Giliran: Pemain 1 (Putih)</div>
+            <div class="controls">
+                <button class="btn btn-restart" onclick="restartGame()">Mulai Ulang</button>
+                <button class="btn btn-switch" onclick="switchPieces()">Ganti Warna</button>
+            </div>
+        </div>
+
+        <div class="chessboard" id="chessboard"></div>
+        
+        <div class="game-message" id="gameMessage"></div>
+    </div>
+
+    <script>
+        // Definisi bidak catur
+        const pieces = {
+            white: {
+                king: '♔', queen: '♕', rook: '♖', 
+                bishop: '♗', knight: '♘', pawn: '♙'
+            },
+            black: {
+                king: '♚', queen: '♛', rook: '♜', 
+                bishop: '♝', knight: '♞', pawn: '♟'
+            }
+        };
+
+        // State permainan
+        let currentPlayer = 'white';
+        let selectedSquare = null;
+        let gameBoard = [];
+        let gameOver = false;
+        let playerColors = { player1: 'white', player2: 'black' };
+
+        // Inisialisasi papan catur
+        function initializeBoard() {
+            gameBoard = [
+                ['♜','♞','♝','♛','♚','♝','♞','♜'],
+                ['♟','♟','♟','♟','♟','♟','♟','♟'],
+                ['','','','','','','',''],
+                ['','','','','','','',''],
+                ['','','','','','','',''],
+                ['','','','','','','',''],
+                ['♙','♙','♙','♙','♙','♙','♙','♙'],
+                ['♖','♘','♗','♕','♔','♗','♘','♖']
+            ];
+        }
+
+        // Membuat papan visual
+        function createBoard() {
+            const board = document.getElementById('chessboard');
+            board.innerHTML = '';
+            
+            for (let row = 0; row < 8; row++) {
+                for (let col = 0; col < 8; col++) {
+                    const square = document.createElement('div');
+                    square.className = `square ${(row + col) % 2 === 0 ? 'light' : 'dark'}`;
+                    square.dataset.row = row;
+                    square.dataset.col = col;
+                    square.onclick = () => handleSquareClick(row, col);
+                    
+                    const piece = gameBoard[row][col];
+                    if (piece) {
+                        square.innerHTML = `<span class="piece">${piece}</span>`;
+                    }
+                    
+                    board.appendChild(square);
+                }
+            }
+        }
+
+        // Menangani klik pada kotak
+        function handleSquareClick(row, col) {
+            if (gameOver) return;
+
+            const square = document.querySelector(`[data-row="${row}"][data-col="${col}"]`);
+            const piece = gameBoard[row][col];
+
+            if (selectedSquare) {
+                if (selectedSquare.row === row && selectedSquare.col === col) {
+                    // Batalkan pilihan
+                    clearSelection();
+                    return;
+                }
+
+                if (isValidMove(selectedSquare.row, selectedSquare.col, row, col)) {
+                    // Lakukan perpindahan
+                    makeMove(selectedSquare.row, selectedSquare.col, row, col);
+                    playMoveSound();
+                    
+                    // Cek apakah raja tertangkap
+                    if (isKingCaptured()) {
+                        endGame();
+                        return;
+                    }
+                    
+                    // Ganti pemain
+                    currentPlayer = currentPlayer === 'white' ? 'black' : 'white';
+                    updateCurrentPlayer();
+                }
+                
+                clearSelection();
+            } else {
+                // Pilih bidak jika milik pemain saat ini
+                if (piece && isPieceOwnedByCurrentPlayer(piece)) {
+                    selectedSquare = { row, col };
+                    square.classList.add('selected');
+                    showPossibleMoves(row, col);
+                }
+            }
+        }
+
+        // Cek apakah bidak milik pemain saat ini
+        function isPieceOwnedByCurrentPlayer(piece) {
+            const whitePieces = Object.values(pieces.white);
+            const blackPieces = Object.values(pieces.black);
+            
+            if (currentPlayer === 'white') {
+                return whitePieces.includes(piece);
+            } else {
+                return blackPieces.includes(piece);
+            }
+        }
+
+        // Validasi gerakan (aturan catur sederhana)
+        function isValidMove(fromRow, fromCol, toRow, toCol) {
+            const piece = gameBoard[fromRow][fromCol];
+            const targetPiece = gameBoard[toRow][toCol];
+            
+            // Tidak bisa menangkap bidak sendiri
+            if (targetPiece && isPieceOwnedByCurrentPlayer(targetPiece)) {
+                return false;
+            }
+
+            const rowDiff = Math.abs(toRow - fromRow);
+            const colDiff = Math.abs(toCol - fromCol);
+
+            // Aturan gerakan sederhana untuk setiap bidak
+            switch (piece) {
+                case '♙': case '♟': // Pion
+                    return isValidPawnMove(fromRow, fromCol, toRow, toCol, piece);
+                case '♖': case '♜': // Benteng
+                    return (rowDiff === 0 || colDiff === 0) && isPathClear(fromRow, fromCol, toRow, toCol);
+                case '♗': case '♝': // Gajah
+                    return rowDiff === colDiff && isPathClear(fromRow, fromCol, toRow, toCol);
+                case '♘': case '♞': // Kuda
+                    return (rowDiff === 2 && colDiff === 1) || (rowDiff === 1 && colDiff === 2);
+                case '♕': case '♛': // Ratu
+                    return (rowDiff === 0 || colDiff === 0 || rowDiff === colDiff) && isPathClear(fromRow, fromCol, toRow, toCol);
+                case '♔': case '♚': // Raja
+                    return rowDiff <= 1 && colDiff <= 1;
+                default:
+                    return false;
+            }
+        }
+
+        // Validasi gerakan pion
+        function isValidPawnMove(fromRow, fromCol, toRow, toCol, piece) {
+            const isWhite = piece === '♙';
+            const direction = isWhite ? -1 : 1;
+            const startRow = isWhite ? 6 : 1;
+            
+            // Gerakan maju
+            if (fromCol === toCol && !gameBoard[toRow][toCol]) {
+                if (toRow === fromRow + direction) return true;
+                if (fromRow === startRow && toRow === fromRow + 2 * direction) return true;
+            }
+            
+            // Menangkap diagonal
+            if (Math.abs(fromCol - toCol) === 1 && toRow === fromRow + direction) {
+                return gameBoard[toRow][toCol] !== '';
+            }
+            
+            return false;
+        }
+
+        // Cek apakah jalur bersih
+        function isPathClear(fromRow, fromCol, toRow, toCol) {
+            const rowStep = toRow > fromRow ? 1 : toRow < fromRow ? -1 : 0;
+            const colStep = toCol > fromCol ? 1 : toCol < fromCol ? -1 : 0;
+            
+            let currentRow = fromRow + rowStep;
+            let currentCol = fromCol + colStep;
+            
+            while (currentRow !== toRow || currentCol !== toCol) {
+                if (gameBoard[currentRow][currentCol] !== '') {
+                    return false;
+                }
+                currentRow += rowStep;
+                currentCol += colStep;
+            }
+            
+            return true;
+        }
+
+        // Tampilkan gerakan yang mungkin
+        function showPossibleMoves(row, col) {
+            for (let r = 0; r < 8; r++) {
+                for (let c = 0; c < 8; c++) {
+                    if (isValidMove(row, col, r, c)) {
+                        const square = document.querySelector(`[data-row="${r}"][data-col="${c}"]`);
+                        square.classList.add('possible-move');
+                    }
+                }
+            }
+        }
+
+        // Bersihkan pilihan
+        function clearSelection() {
+            selectedSquare = null;
+            document.querySelectorAll('.square').forEach(square => {
+                square.classList.remove('selected', 'possible-move');
+            });
+        }
+
+        // Lakukan perpindahan
+        function makeMove(fromRow, fromCol, toRow, toCol) {
+            gameBoard[toRow][toCol] = gameBoard[fromRow][fromCol];
+            gameBoard[fromRow][fromCol] = '';
+            createBoard();
+        }
+
+        // Cek apakah raja tertangkap
+        function isKingCaptured() {
+            let whiteKing = false;
+            let blackKing = false;
+            
+            for (let row = 0; row < 8; row++) {
+                for (let col = 0; col < 8; col++) {
+                    const piece = gameBoard[row][col];
+                    if (piece === '♔') whiteKing = true;
+                    if (piece === '♚') blackKing = true;
+                }
+            }
+            
+            return !whiteKing || !blackKing;
+        }
+
+        // Akhiri permainan
+        function endGame() {
+            gameOver = true;
+            const winner = currentPlayer === 'white' ? 'Pemain 1' : 'Pemain 2';
+            const message = document.getElementById('gameMessage');
+            message.textContent = `Checkmate! ${winner} menang!`;
+            message.classList.add('show');
+        }
+        // Akhiri permainan dengan pengumuman keren
+function endGame() {
+    gameOver = true;
+    const message = document.getElementById('gameMessage');
+    const board = document.getElementById('chessboard');
+
+    if (currentPlayer === 'white') {
+        // Pemain putih menang
+        message.innerHTML = `
+            🏆 <strong>Sang Raja Putih Berjaya!</strong><br>
+            Kemenangan Gemilang untuk Pemain 1!
+        `;
+        message.style.background = 'linear-gradient(135deg, #FFFACD, #FFD700)';
+        message.style.color = '#8B4513';
+        board.style.filter = 'brightness(1.3) drop-shadow(0 0 20px gold)';
+    } else {
+        // Pemain hitam menang
+        message.innerHTML = `
+            💀 <strong>Kekaisaran Hitam Menaklukkan Papan!</strong><br>
+            Pemain Meraih Kemenangan!
+        `;
+        message.style.background = 'linear-gradient(135deg, #2F2F2F, #000000)';
+        message.style.color = '#FFFFFF';
+        board.style.filter = 'brightness(0.7) drop-shadow(0 0 25px black)';
+    }
+
+    message.classList.add('show');
+
+    // Animasi papan
+    board.animate([
+        { transform: 'scale(1.05)' },
+        { transform: 'scale(1)' }
+    ], {
+        duration: 1000,
+        easing: 'ease-in-out'
+    });
+
+    // Kembalikan filter setelah 2 detik
+    setTimeout(() => {
+        board.style.filter = 'none';
+    }, 2000);
+}
+
+
+        // Update tampilan pemain saat ini
+        function updateCurrentPlayer() {
+            const playerDisplay = currentPlayer === 'white' ? 'Pemain 1 (Putih)' : 'Pemain 2 (Hitam)';
+            document.getElementById('currentPlayer').textContent = `Giliran: ${playerDisplay}`;
+        }
+
+        // Mulai ulang permainan
+        function restartGame() {
+            gameOver = false;
+            currentPlayer = 'white';
+            selectedSquare = null;
+            document.getElementById('gameMessage').classList.remove('show');
+            initializeBoard();
+            createBoard();
+            updateCurrentPlayer();
+        }
+
+        // Ganti warna bidak
+        function switchPieces() {
+            // Tukar warna pemain
+            const temp = playerColors.player1;
+            playerColors.player1 = playerColors.player2;
+            playerColors.player2 = temp;
+            
+            // Balik papan
+            gameBoard = gameBoard.map(row => 
+                row.map(piece => {
+                    if (Object.values(pieces.white).includes(piece)) {
+                        const key = Object.keys(pieces.white).find(k => pieces.white[k] === piece);
+                        return pieces.black[key];
+                    } else if (Object.values(pieces.black).includes(piece)) {
+                        const key = Object.keys(pieces.black).find(k => pieces.black[k] === piece);
+                        return pieces.white[key];
+                    }
+                    return piece;
+                })
+            ).reverse();
+            
+            createBoard();
+            clearSelection();
+        }
+
+        // Efek suara gerakan (simulasi dengan getaran visual)
+        function playMoveSound() {
+            const board = document.getElementById('chessboard');
+            board.style.transform = 'scale(1.02)';
+            setTimeout(() => {
+                board.style.transform = 'scale(1)';
+            }, 100);
+        }
+
+        // Inisialisasi permainan
+        initializeBoard();
+        createBoard();
+        updateCurrentPlayer();
+    </script>
+<script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'99105f6b509f81a4',t:'MTc2MDg3NzkzMC4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script>
+<footer class="footer">
+    bagai mana desain game nya? coba coman ke group fourfriends di whatshaap
+</footer>
+
+</body>
+</html>
